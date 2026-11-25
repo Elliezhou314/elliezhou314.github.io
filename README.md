@@ -1,5 +1,7 @@
 # 周丹娜个人网站
 
+> **2026-11-25 起个人主页已搬走**：主页现在在独立仓库 `Elliezhou314/dannazhou-home`（本地 `E:\Claude工作区\dannazhou-home`），地址 https://www.dannazhou.com/ 。本仓库根目录的 `index.html` 只是一个自动跳转页；`css/`、`art/`、`fonts/`、`tools/` 是搬走前留下的旧副本，不再使用。本仓库现在只为 `naowu/`、`naowu2/` 服务，**不要给本仓库挂自定义域名**，否则脑雾克星的地址会变、手机上的启动码和进度会丢。
+
 线上地址：https://elliezhou314.github.io/ （GitHub Pages，推送到 `main` 分支后一两分钟自动更新）
 
 纯静态单页，没有 JavaScript、没有构建步骤（`naowu/` 子目录里的游戏除外，见下）；只有改了页面文字时需要重新生成一次字体（见下）。
