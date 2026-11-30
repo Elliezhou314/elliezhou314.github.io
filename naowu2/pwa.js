@@ -1,10 +1,9 @@
-// 脑雾克星 · 网页应用专用的一小段脚本：注册离线缓存、提示新版本、第一次打开时提示「添加到主屏幕」。
+// 脑雾克星 · 网页应用专用的一小段脚本：注册离线缓存、新版本接管后的一句提示、第一次打开时提示「添加到主屏幕」。
 // 只在 dist/pwa/ 里有（tools/build_pwa.mjs 把它挂在页面最后），其余三种成品里不出现。
 // 游戏本身（src/）完全不知道它的存在；它也不碰游戏的进度（squid.progress.v1），自己只用一个键记「安装提示关掉了」。
 (function () {
   'use strict';
   var TIP_KEY = 'naowukexing.pwa.installTipClosed';
-  var accepted = false;   // 玩家点了「更新」才刷新；新版本装好了也只是提示，绝不自己刷新
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -13,44 +12,35 @@
     return e;
   }
 
-  // ---------------------------------------------------------------- 新版本提示
-  function showUpdate(worker) {
+  // ---------------------------------------------------------------- 新版本（v0.17.1 起自动接管）
+  // 新版本由 sw.js 自己装好、自己接管，不用玩家选。这个页面照常跑完这一次（绝不自己刷新：玩家可能正在打一手牌或答题），
+  // 只在屏幕下方出一句不能点、不挡操作的话，几秒后自己消失；下一次打开就是新版。
+  function showUpdated() {
     if (document.querySelector('.pwaupdate')) return;
-    var bar = el('button', 'pwaupdate', '有新版本，点这里更新');
-    bar.type = 'button';
-    bar.setAttribute('role', 'status');
-    bar.addEventListener('click', function () {
-      accepted = true;
-      bar.textContent = '正在更新……';
-      bar.disabled = true;
-      worker.postMessage({ type: 'skipWaiting' });
-    });
-    document.body.appendChild(bar);
+    var note = el('div', 'pwaupdate', '已更新，下次打开生效');
+    note.setAttribute('role', 'status');
+    document.body.appendChild(note);
+    setTimeout(function () { note.classList.add('pwaupdate-off'); }, 6000);
+    setTimeout(function () { if (note.parentNode) note.parentNode.removeChild(note); }, 7000);
   }
 
   function watch(reg) {
-    // 已经有一个装好在等的新版本（比如上次打开时就下好了）
-    if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
-    reg.addEventListener('updatefound', function () {
-      var w = reg.installing;
-      if (!w) return;
-      w.addEventListener('statechange', function () {
-        // 有 controller 才是「更新」；第一次安装没有旧版本可换，不提示
-        if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w);
-      });
-    });
-    // iPhone 上添加到主屏幕的应用切回前台时不会重新载入页面，这时顺手查一次新版本（最多一小时一次）
+    // iPhone 上添加到主屏幕的应用切回前台时不会重新载入页面，这时顺手查一次新版本（最多十分钟一次）：
+    // 查到就在后台装好接管，下一次真正打开时就是新版
     var last = Date.now();
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState !== 'visible' || Date.now() - last < 3600000) return;
+      if (document.visibilityState !== 'visible' || Date.now() - last < 600000) return;
       last = Date.now();
       reg.update().catch(function () { /* 断网时查不到，下次再说 */ });
     });
   }
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    // 第一次安装时也会换一次 controller（从没有到有），那不是「更新」，不提示
+    var hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', function () {
-      if (accepted) location.reload();
+      if (hadController) showUpdated();
+      hadController = true;
     });
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('sw.js').then(watch).catch(function () { /* 注册不了就当普通网页用 */ });
